@@ -1,0 +1,51 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil isi repo
+        uses: actions/checkout@v4
+
+      - name: Ekstrak project dari zip
+        run: |
+          ZIP_FILE=$(ls *.zip | head -1)
+          echo "Zip yang dipake: $ZIP_FILE"
+          unzip -q -o "$ZIP_FILE" -d src
+          PROJECT_DIR=$(dirname "$(find src -name settings.gradle.kts | head -1)")
+          echo "Project ada di: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Pasang JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build APK debug
+        run: |
+          cd "$PROJECT_DIR"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/WNISimulator2D.apk"
+
+      - name: Simpen APK sebagai artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WNISimulator2D-apk
+          path: WNISimulator2D.apk
+
+      - name: Bikin Release biar APK gampang didownload dari HP
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: WNI Simulator 2D (build ${{ github.run_number }})
+          files: WNISimulator2D.apk
